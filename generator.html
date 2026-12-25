@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <title>Генератор чисел</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 28px 18px;
+      padding-top: max(28px, env(safe-area-inset-top));
+      padding-bottom: max(28px, env(safe-area-inset-bottom));
+      background: #101827; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex; justify-content: center; align-items: center;
+    }
+    main { width: 100%; max-width: 440px; text-align: center; }
+    h1 { font-size: 27px; margin: 0 0 8px; }
+    .subtitle { color: #aab6c8; margin: 0 0 30px; font-size: 15px; }
+    .section-title { text-align: left; color: #cbd5e1; font-size: 14px; margin: 22px 0 12px; }
+    .numbers { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
+    .ball {
+      aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+      background: #24354d; color: #e2e8f0; font-size: clamp(17px, 5vw, 23px);
+      font-weight: 750; font-variant-numeric: tabular-nums;
+    }
+    .ball.ready { background: #1d5ca8; color: white; }
+    .bonus-wrap { display: flex; justify-content: center; }
+    .bonus { width: 76px; background: #76521b; color: #fff3d4; font-size: 25px; }
+    button {
+      width: 100%; border: 0; border-radius: 16px; padding: 18px 16px;
+      margin-top: 30px; background: #3b82f6; color: white;
+      font-size: 18px; font-weight: 700; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:active { transform: scale(.985); background: #2563eb; }
+    .actions { display: flex; gap: 10px; margin-top: 12px; }
+    .secondary {
+      margin: 0; padding: 13px 10px; font-size: 14px;
+      background: #263449; color: #e2e8f0; flex: 1;
+    }
+    .count { color: #94a3b8; font-size: 12px; margin-top: 18px; }
+    .hint { color: #94a3b8; font-size: 12px; line-height: 1.5; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Генератор чисел</h1>
+    <p class="subtitle">7 из 35 + 1 из 54</p>
+
+    <div class="section-title">Основные числа</div>
+    <div class="numbers" id="mainNumbers" aria-live="polite">
+      <div class="ball">—</div><div class="ball">—</div><div class="ball">—</div>
+      <div class="ball">—</div><div class="ball">—</div><div class="ball">—</div><div class="ball">—</div>
+    </div>
+
+    <div class="section-title">Дополнительное число</div>
+    <div class="bonus-wrap">
+      <div class="ball bonus" id="bonusNumber" aria-live="polite">—</div>
+    </div>
+
+    <button id="generate" type="button">🎲 Сгенерировать числа</button>
+    <div class="actions">
+      <button class="secondary" id="copy" type="button">Копировать</button>
+      <button class="secondary" id="clear" type="button">Сбросить</button>
+    </div>
+    <div class="count" id="count">Генераций: 0</div>
+    <p class="hint">7 основных чисел всегда разные. Дополнительное число генерируется отдельно и может совпасть с основными.</p>
+  </main>
+
+  <script>
+    let generationCount = 0;
+    let lastMain = [];
+    let lastBonus = null;
+
+    function randomInt(max) {
+      // Криптографически стойкий генератор с устранением смещения.
+      const limit = Math.floor(0x100000000 / max) * max;
+      const buffer = new Uint32Array(1);
+      let value;
+      do {
+        crypto.getRandomValues(buffer);
+        value = buffer[0];
+      } while (value >= limit);
+      return value % max;
+    }
+
+    function generate() {
+      const pool = Array.from({ length: 35 }, (_, i) => i + 1);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = randomInt(i + 1);
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      lastMain = pool.slice(0, 7).sort((a, b) => a - b);
+      lastBonus = randomInt(54) + 1;
+      generationCount++;
+
+      document.getElementById("mainNumbers").innerHTML = lastMain
+        .map(n => `<div class="ball ready">${String(n).padStart(2, "0")}</div>`)
+        .join("");
+      const bonus = document.getElementById("bonusNumber");
+      bonus.textContent = String(lastBonus).padStart(2, "0");
+      bonus.classList.add("ready");
+      document.getElementById("count").textContent = `Генераций: ${generationCount}`;
+    }
+
+    document.getElementById("generate").addEventListener("click", generate);
+    document.getElementById("copy").addEventListener("click", async () => {
+      if (!lastMain.length) return;
+      const result = `${lastMain.join(", ")} + ${lastBonus}`;
+      const button = document.getElementById("copy");
+      try {
+        await navigator.clipboard.writeText(result);
+        button.textContent = "Скопировано ✓";
+      } catch {
+        button.textContent = result;
+      }
+      setTimeout(() => button.textContent = "Копировать", 1800);
+    });
+    document.getElementById("clear").addEventListener("click", () => {
+      lastMain = [];
+      lastBonus = null;
+      document.getElementById("mainNumbers").innerHTML =
+        '<div class="ball">—</div>'.repeat(7);
+      const bonus = document.getElementById("bonusNumber");
+      bonus.textContent = "—";
+      bonus.classList.remove("ready");
+    });
+  </script>
+</body>
+</html>
